@@ -1,67 +1,110 @@
 # QuietBlock
 
-QuietBlock filters ad requests locally in Chrome, Edge and Safari on macOS. You can pause filtering per site and pick individual page elements to hide.
+QuietBlock blocks ad requests, closes empty ad spaces and lets you hide individual page elements in **Chrome, Edge and Safari on Mac**. Filtering happens in your browser with bundled rules. No account or analytics service is involved.
 
-For Safari, see the [Mac build and signing instructions](safari/README.md). The browser extension source lives in `QuietBlock/`. Run `node safari/package.mjs` to generate Safari’s resources and temporary test ZIP.
+[Install](#install) · [Hide an element](#hide-an-element) · [Privacy](PRIVACY.md) · [Update filters](#update-filters) · [Licensing](#licensing)
 
-QuietBlock runs from the **QuietBlock** subfolder. Chrome and Edge load the same files and keep their own site settings. Keep the folder in place. To reinstall, open `chrome://extensions` or `edge://extensions`, enable **Developer mode**, choose **Load unpacked**, and select the folder containing `manifest.json`.
+<p>
+  <a href="docs/images/picker.png"><img src="docs/images/picker.png" width="61%" alt="QuietBlock highlights a newsletter banner on a demo article. The toolbar offers Preview and Hide on this site."></a>
+  <a href="docs/images/popup.png"><img src="docs/images/popup.png" width="35%" alt="The QuietBlock popup shows the saved newsletter rule under Hidden elements and a Restore button."></a>
+</p>
 
-## Everyday use
+*Select the newsletter banner with the picker, then restore it from the popup. Open either screenshot for a closer look.*
 
-- Reload any page that was already open before installation.
-- Open **Extensions → QuietBlock** to see how many requests the browser reports as blocked in that tab. One blocked loader can prevent many later requests. The number can include retries and activity during navigation.
-- **Pause on this site** reloads the page. The exception covers the displayed host and its subdomains in that browser until you choose **Resume blocking**. Save any unfinished edits before toggling.
-- **Check rules** runs the browser's own matcher against sample requests without connecting to the sample sites. It verifies the default rules and registered styles. A paused site still has a separate override.
-- To uninstall, use **Remove** in each browser's extensions manager. Any previous blocker remains a separate extension.
+## Install
+
+Choose **Code → Download ZIP** on GitHub and extract the archive, or clone the repository. Keep the folder in a permanent location.
+
+### Chrome and Edge
+
+The filters are already built. You can load the extension directly without installing Node.js.
+
+1. Open `chrome://extensions` in Chrome or `edge://extensions` in Edge.
+2. Turn on **Developer mode**, then choose **Load unpacked**.
+3. Select the **[QuietBlock](QuietBlock/)** subfolder that contains [manifest.json](QuietBlock/manifest.json).
+4. Reload any open pages. Open **Extensions → QuietBlock** on a regular website and choose **Check rules** to verify the installation.
+
+Repeat in each browser you use. Each profile keeps separate settings. To uninstall, choose **Remove** on the browser’s extensions page.
+
+### Safari on macOS
+
+Safari uses a Mac app with an embedded web extension. For a local build, install Node.js 22 or later and Xcode. See the [Safari guide](safari/README.md) for the tested setup, signing and temporary testing.
+
+1. From the repository root, run `node safari/package.mjs` to generate the web resources.
+2. Open [QuietBlock.xcodeproj](safari/QuietBlock/QuietBlock.xcodeproj/) in Xcode. Choose your signing team for both **QuietBlock** and **QuietBlock Extension**, then build and run the app.
+3. In **Safari → Settings → Extensions**, enable QuietBlock, grant access to the websites you want to filter and reload those pages.
+
+Keep the signed app installed. The generated ZIP is for [temporary testing](safari/README.md#temporary-test) and expires when Safari quits or after 24 hours.
 
 ## Hide an element
 
-1. Open **QuietBlock → Block an element** on a web page where blocking is active. Point at an item and click to preview the page with it hidden.
-2. Use **Larger** to include the surrounding box or **Smaller** to go back. **Show** and **Preview** let you compare. Use **Move** if the toolbar is in the way. Press **Esc** to cancel.
-3. Choose **Hide on this site**. Use **Undo** straight away, or open **QuietBlock → Hidden elements → Restore** on the same hostname later.
+1. Open **QuietBlock → Block an element**. In Safari you can also press **B** with the popup open.
+2. Click the item to preview the page without it. If a box remains, choose **Larger** to include its container. Choose **Smaller** to narrow the selection.
+3. Use **Show** and **Preview** to compare. Choose **Move** if the toolbar covers the item. Press **Esc** to cancel.
+4. Choose **Hide on this site** to save. Select **Undo** immediately, or visit the same site later and open **QuietBlock → Hidden elements → Restore**.
 
-Each rule hides matching elements on all pages of the exact hostname in this browser profile. For example, a rule on `www.example.com` leaves `store.example.com` alone. Reload other open tabs to pick up the first rule. Pausing a site suspends its rules and keeps them for later.
+A saved rule applies to matching elements on every page of the exact hostname. A rule on `www.example.com` leaves `store.example.com` alone. Reload other open tabs to pick up the first rule for a site.
 
-The picker changes the page layout. A hidden resource can still download, and a page may still lock scrolling behind a dialog. Embedded frames are selected as a unit. If QuietBlock cannot identify an item uniquely, try a surrounding box. Recheck a rule if the site changes its layout or reuses the same selector for other content.
+Hiding an element changes the layout. Its contents may still download. An embedded frame is selected as a unit, and some dialogs can leave scrolling locked. If a site redesign hides the wrong item, restore the old rule and pick again.
 
-## Design and permissions
+## Site controls
 
-Chromium applies packaged Manifest V3 network rules. The compiler combines host lists where the action and restrictions match. CSS hides common ad containers at document start. Wccftech and RaceFans have additional site-specific styles.
+| Control | What it does |
+| --- | --- |
+| **Pause on this site** | Suspends filtering and saved element rules for the displayed host and its subdomains. Save unfinished work first because the page reloads. |
+| **Resume blocking** | Removes the matching pause shown in the popup. If you paused a parent domain, resuming also affects its other subdomains. |
+| **Check rules** | Checks the active filter lists and registered styles. Where supported, the browser also simulates sample requests locally. |
+| **Blocked request count** | Shows matches in the current tab when the browser provides them. A single blocked script can prevent more requests, and retries can count more than once. |
 
-On `racefans.net` and `www.racefans.net`, a local script uses the site's **Skip for now** button when the optional **Support RaceFans** ad-blocker prompt appears. It checks when a panel opens, scrolling changes or the page returns to view. No timer runs while the page is idle. It leaves other dialogs, privacy settings and the site's support links alone. **Pause on this site** also disables this behavior.
+## How filtering works
 
-- `declarativeNetRequest` blocks ad resources, honors compatible exceptions, and stores pauses as a local dynamic rule.
-- `scripting` and access to HTTP and HTTPS sites let the extension apply styles and the RaceFans script, open the picker on demand and exclude paused hosts. A small script applies saved selectors automatically only on hosts with custom rules.
-- `storage` saves hostnames and CSS selectors in the browser's local extension storage. The picker uses element names, IDs, classes and positions. It does not save page text, form values or links. Rules do not sync between browsers.
-- `activeTab` enables the current tab's matched-rule count when you open the popup. The extension does not record page URLs, send telemetry, or retrieve remote code. Site exceptions persist in the browser.
-- The service worker runs at installation, startup, and when you change a site setting. The popup queries counts only while open.
+The browser applies packaged Manifest V3 network rules. QuietBlock groups compatible host rules and uses CSS to collapse common ad containers as pages load. The service worker registers styles at installation, startup and when you change site settings.
 
-The filter compiler uses a subset of [EasyList](https://easylist.to/). It skips unsupported modifiers, regular expressions, pop-up rules, redirects, and top-level blocking. CSS coverage is deliberately selective. Ads served inside the same media stream as the program, sponsored articles and some native ads may remain. The extension does not attempt to bypass paywalls. See [filter credits and license](QuietBlock/rules/NOTICE.txt).
+Wccftech and RaceFans have additional rules for ad spaces. On RaceFans, a script recognizes the optional **Support RaceFans** prompt and uses its **Skip for now** button. It leaves other dialogs alone and runs no timer while the page is idle. Pausing the site disables this behavior.
 
-## Refresh filters
+The compiler supports a subset of [EasyList](https://easylist.to/). It skips unsupported modifiers, regular expressions, pop-up rules, redirects and top-level blocking. Ads inside a video stream, sponsored articles and some native ads may remain. QuietBlock does not bypass paywalls.
 
-Updates are manual. From this directory, run the following with Node.js 22 or later. On a fresh checkout, first install the locked development dependencies with `npm ci --ignore-scripts`.
+The [privacy policy](PRIVACY.md) explains website access, permissions, what gets saved and how to remove it.
+
+## Update filters
+
+Updates are manual. With Node.js 22 or later, run these commands from the repository root. The first command installs the locked development dependencies.
 
 ```sh
+npm ci --ignore-scripts
+npm run update:filters -- --check
 npm run update:filters
 ```
 
-The updater downloads EasyList data, builds rules in a temporary directory and runs the tests before replacing the packaged filters. Use `npm run update:filters -- --check` for a dry run. If the list changes, click **Reload** on QuietBlock in both browsers' extension managers and reload open pages.
+The check downloads EasyList, compiles it in a temporary directory and runs the tests without replacing the current rules. The last command repeats the checks and installs the updated files if they pass.
+
+- **Chrome and Edge** — Click **Reload** on QuietBlock’s extension card in each browser, then reload open pages.
+- **Safari** — [Regenerate the resources and rebuild the signed app](safari/README.md#rebuild-the-signed-app). The installed Safari app has its own copy of the rules.
 
 ## Development
 
+After `npm ci --ignore-scripts`, run these commands from the repository root.
+
 | Command | Purpose |
 | --- | --- |
-| `npm run build` | Compile the saved list and site additions without network access. |
+| `npm run build` | Compile the saved filter list and site additions offline. |
 | `npm test` | Check reproducibility, scope, allowed content, element selection, pause and recovery behavior. |
 | `npm run check:site` | Fetch and parse the Wccftech homepage without executing its scripts. |
-| `npm run check:site -- /path/to/homepage.html` | Run the same check on saved markup. |
+| `npm run check:site -- /path/to/homepage.html` | Run the same check against saved markup offline. |
 | `npm run icons` | Regenerate PNGs from the SVG source. |
+| `node safari/package.mjs` | Prepare the Safari web resources and temporary test ZIP on macOS. |
 
-## Browser verification for version 1.2.0
+<details>
+<summary>Browser checks for previous builds</summary>
 
-The picker was tested in Chrome, Edge and Safari on a local page with a linked promotion inside a banner. Chrome and Safari kept the selected item hidden after a reload and restored it from **Hidden elements**. In Edge, selecting **Larger** picked the enclosing banner and **Undo** brought it back. The article remained visible throughout.
+**1.2.0** — On a local page with a linked promotion, Chrome and Safari kept the item hidden after a reload and restored it from **Hidden elements**. In Edge, **Larger** selected the enclosing banner and **Undo** restored it. The article stayed visible in all three browsers.
 
-## Browser verification for version 1.0.0
+**1.0.0** — Chrome and Edge passed all ten built-in checks. On the Wccftech homepage, each showed five visible ad frames when paused and zero with blocking active. All 49 story entries remained visible. A Chrome article check also preserved the video embed and article body. Results can vary with the page and its ad inventory.
 
-On the Wccftech homepage, both browsers passed all ten built-in checks. In a live comparison, each browser showed five visible ad frames when paused and zero when blocking was active. All 49 story entries were visible in both states. A Chrome article check also found a visible video embed and article body. These observations describe the tested pages and can vary with ad inventory and site changes.
+</details>
+
+## Licensing
+
+QuietBlock’s original code and documentation are available under the [MIT License](LICENSE). Include the MIT notice when redistributing the software.
+
+The [EasyList snapshot](filters/easylist.txt) and the adapted filter data in `QuietBlock/rules/block.json`, `allow.json` and `exclusions.js` are covered separately by [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Credit **[The EasyList authors](https://easylist.to/)**, describe changes and retain the [filter notice](QuietBlock/rules/NOTICE.txt) when sharing the data. Share adaptations under the same or a compatible license. See [EasyList’s licensing terms](https://easylist.to/pages/licence.html).

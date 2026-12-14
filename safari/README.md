@@ -1,13 +1,17 @@
 # QuietBlock for Safari on Mac
 
-QuietBlock for Safari is a private Mac development build. Xcode signs the app and its embedded Safari web extension with the same Apple Development identity. Chrome and Edge stay independent.
+Build QuietBlock locally on your Mac. Xcode signs the app and its embedded Safari web extension with the same Apple Development identity. Safari keeps its own copy of the filters and site settings.
+
+[Main guide](../README.md) · [Privacy policy](../PRIVACY.md) · [License and filter credits](../README.md#licensing)
 
 ## First build on a new Mac
 
-1. Install Xcode 27.2 or later and Node.js 22 or later. From the project root, run `npm ci --ignore-scripts` followed by `node safari/package.mjs`. This generates the web resources referenced by the Xcode project.
-2. Open `safari/QuietBlock/QuietBlock.xcodeproj`. In **Xcode → Settings → Apple Accounts**, sign in and check your Personal Team. Keep signing credentials on the Mac.
-3. Use **Signing & Capabilities** for both targets to choose your Personal Team. Keep the original bundle identifiers for updates. Leave the team ID out of commits.
-4. Build and run the QuietBlock app once, then enable the extension in Safari.
+1. Install Xcode and Node.js 22 or later. This project was tested with Xcode 27.2. From the repository root, run `node safari/package.mjs`. This creates `safari/WebExtension/` and `safari/QuietBlock-Safari.zip` from the bundled source and rules.
+2. Open `safari/QuietBlock/QuietBlock.xcodeproj`. In **Xcode → Settings → Apple Accounts**, sign in and check your Personal Team.
+3. Under **Signing & Capabilities**, choose the same team for the **QuietBlock** and **QuietBlock Extension** targets. Keep signing credentials on your Mac. Before committing Xcode changes, check that both `DEVELOPMENT_TEAM` entries in the staged project are empty.
+4. Select the **QuietBlock** scheme and **My Mac**, then choose **Product → Run**. Enable the extension in Safari as described below.
+
+If Xcode reports a bundle identifier conflict on a new installation, choose a unique app identifier and append `.Extension` to it for the extension target. Update `extensionBundleIdentifier` in [ViewController.swift](QuietBlock/QuietBlock/ViewController.swift) to match the extension target. For updates, keep the same identifiers and signing team.
 
 ## Signed installation
 
@@ -17,7 +21,7 @@ If the identity expires or becomes unavailable, check **Xcode → Settings → A
 
 ## Rebuild the signed app
 
-Run these commands from the project directory containing `package.json` after configuring the signing team locally. Keep that selection when updating the app.
+Run these commands from the project directory containing `package.json` after configuring the signing team locally. Run `npm ci --ignore-scripts` once to install the development dependencies used by the tests.
 
 ```sh
 npm test
@@ -37,6 +41,8 @@ codesign -dv --verbose=2 "$app/Contents/PlugIns/QuietBlock Extension.appex"
 ```
 
 ## Temporary test
+
+Generate the test ZIP with `node safari/package.mjs` from the repository root. This option is useful for a short test without a signed app.
 
 1. In Safari, open **Settings → Advanced** and enable **Show features for web developers** if needed.
 2. Under **Settings → Developer**, choose **Add Temporary Extension** and select `QuietBlock-Safari.zip`. Safari may ask for authentication.
