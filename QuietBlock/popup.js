@@ -1,4 +1,4 @@
-import { elementRules, hostname, pausesFor, readPauses } from './settings.js';
+import { elementRules, hostname, pausesFor, readPauses, selectorOf, FIRST_PICKER_ID } from './settings.js';
 const el = id => document.getElementById(id);
 const button = el('toggle');
 const dnr = chrome.declarativeNetRequest;
@@ -14,10 +14,20 @@ function showRules(site, rules) {
   list.replaceChildren();
   el('saved').hidden = !rules.length;
   el('total').textContent = rules.length;
-  for (const selector of rules.slice().reverse()) {
+  for (const rule of rules.slice().reverse()) {
+    const selector = selectorOf(rule);
     const entry = document.createElement('li');
+    const label = document.createElement('div');
+    const mode = document.createElement('small');
+    mode.textContent = rule.source ? 'Block & Hide' : 'Hide only';
     const name = document.createElement('code');
     name.textContent = name.title = selector;
+    label.append(mode, name);
+    if (rule.source) {
+      const address = document.createElement('code');
+      address.textContent = rule.source.url + (rule.source.cacheKey ? '?' + rule.source.cacheKey + '=[number]' : '');
+      label.append(address);
+    }
     const restore = document.createElement('button');
     restore.className = 'link';
     restore.textContent = 'Restore';
@@ -34,7 +44,7 @@ function showRules(site, rules) {
         el('note').textContent = 'Could not restore this element. Try again.';
       }
     };
-    entry.append(name, restore);
+    entry.append(label, restore);
     list.append(entry);
   }
 }
@@ -58,7 +68,7 @@ async function init() {
     el('pick').disabled = true;
     try {
       const result = await chrome.scripting.executeScript({
-        target: { tabId: tab.id }, files: ['elements.js', 'selector.js', 'picker.js'],
+        target: { tabId: tab.id }, files: ['elements.js', 'selector.js', 'source.js', 'picker.js'],
       });
       if (!result.length || result.some(frame => frame.error || frame.result === false)) throw Error();
       window.close();
@@ -72,14 +82,15 @@ async function init() {
     try {
       const { rulesMatchedInfo } = await dnr.getMatchedRules({ tabId: tab.id });
       if (!rulesMatchedInfo?.every(item => item.rule?.rulesetId)) throw Error();
-      const count = rulesMatchedInfo.filter(info => info.rule.rulesetId === 'ads').length;
+      const count = rulesMatchedInfo.filter(({ rule }) => rule.rulesetId === 'ads' ||
+        (rule.rulesetId === '_dynamic' && rule.ruleId >= FIRST_PICKER_ID)).length;
       el('count').textContent = count.toLocaleString();
       if (count === 1) el('caption').textContent = 'request blocked in this tab';
       el('metric').hidden = false;
     } catch { /* Counts can be unavailable on restricted tabs. */ }
   }
   el('note').textContent = isPaused ? 'Resumes blocking on ' + paused.join(', ') + ' and subdomains.' :
-    'Hide items on this host. Pausing reloads the page and includes subdomains.';
+    'Hide items on this host. Network blocks and pauses include subdomains. Pausing reloads the page.';
   button.textContent = isPaused ? 'Resume blocking' : 'Pause on this site';
   button.hidden = false;
   button.onclick = async () => {

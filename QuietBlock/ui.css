@@ -37,6 +37,9 @@ summary { cursor: pointer; font-weight: 600; font-size: 13px; }
 #total { float: right; background: var(--wash); color: var(--accent); padding: 0 7px; border-radius: 14px; }
 #items { max-height: 156px; overflow-y: auto; margin: 6px 0 0; }
 #items li { padding: 6px 0; }
+#items li div { min-width: 0; }
+#items small { color: var(--accent); font-weight: 600; }
+#items code { display: block; }
 #items li:last-child { border: 0; }
 #items code { min-width: 0; color: var(--muted); overflow-wrap: anywhere; font-size: 12px; }
 #items button { flex: none; }

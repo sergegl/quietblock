@@ -41,11 +41,12 @@ Keep the signed app installed. The generated ZIP is for [temporary testing](safa
 1. Open **QuietBlock → Block an element**. In Safari you can also press **B** with the popup open.
 2. Click the item to preview the page without it. If a box remains, choose **Larger** to include its container. Choose **Smaller** to narrow the selection.
 3. Use **Show** and **Preview** to compare. Choose **Move** if the toolbar covers the item. Press **Esc** to cancel.
-4. Choose **Hide on this site** to save. Select **Undo** immediately, or visit the same site later and open **QuietBlock → Hidden elements → Restore**.
+4. Choose **Block & Hide** to hide the item and block future matching requests. Review the address in the toolbar first. Choose **Hide only** for a layout change that still allows downloads.
+5. Select **Undo** immediately or return to the same site and open **QuietBlock → Hidden elements → Restore**. Both actions remove the saved choice and its associated network block. Reload to fetch content that was blocked.
 
-A saved rule applies to matching elements on every page of the exact hostname. A rule on `www.example.com` leaves `store.example.com` alone. Reload other open tabs to pick up the first rule for a site.
+The picker offers network blocking when it finds a single distinct image, frame, audio or video source. It skips shared sources, ambiguous containers and most URLs with query parameters. A recognized numeric cache parameter such as `?cb=123` may change between visits. Existing hidden elements stay **Hide only** until you restore and pick them again.
 
-Hiding an element changes the layout. Its contents may still download. An embedded frame is selected as a unit, and some dialogs can leave scrolling locked. If a site redesign hides the wrong item, restore the old rule and pick again.
+Layout rules match the exact hostname. Network rules match GET requests for the indicated address and resource type from that host and its subdomains, including the same resource elsewhere on the site. They cannot undo previous requests or cover unrelated tracking calls or rotating addresses. Reload other open tabs to pick up layout changes.
 
 ## Site controls
 

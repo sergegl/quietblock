@@ -12,6 +12,7 @@ QuietBlock filters requests in your browser. It has no account system, analytics
 | Site controls | When you open the popup, QuietBlock reads the active tab’s URL to identify the site. It asks the browser for rule matches when supported. | The popup does not save the URL or the count. |
 | Pause on this site | The browser makes an exception for the selected host and its subdomains. | The hostname in a local browser rule and in exclusions for the extension’s page scripts and styles. |
 | Block an element | The picker examines the structure of the page and previews the item you select. | When you save, the exact hostname and a CSS selector in local extension storage. The extension also registers that hostname so the browser can reapply your choices. |
+| Block & Hide | The picker checks the selected resource and looks for other elements using that address. | The browser also saves the displayed resource origin, path, type and any supported cache parameter name in local storage and a dynamic blocking rule. The numeric cache value is discarded. |
 
 A CSS selector describes an element using tag names, IDs, classes and positions. For example, `aside.newsletter` identifies a newsletter box. The picker does not save page text, form entries or link destinations. Sites can put identifiers in hostnames, IDs and classes, so your saved rules may reveal which sites or page features you use.
 
@@ -27,7 +28,7 @@ A CSS selector describes an element using tag names, IDs, classes and positions.
 Site choices stay in the browser profile where you made them. QuietBlock does not sync them across browsers or devices. They persist across restarts until you remove them or the browser clears the extension’s data.
 
 - On a paused site, choose **Resume blocking** to remove the pause for the host shown in the popup and its subdomains. Pausing keeps your hidden elements.
-- On the exact hostname where you saved a rule, open **Hidden elements → Restore** to delete it. You can also use **Undo** immediately after saving.
+- On the exact hostname where you saved a rule, open **Hidden elements → Restore** to delete it. You can also use **Undo** immediately after saving. A network rule remains until the last element that uses it is restored. The rule can affect matching requests from that host and its subdomains. Resource paths can contain identifiers, so review the displayed address before saving.
 - Use your browser’s extension settings to restrict website access, disable QuietBlock or remove it. Disabling the extension can leave saved settings in place.
 
 ## Network connections

@@ -1,4 +1,5 @@
 import { genericExceptions } from './rules/exclusions.js';
+import './source.js';
 
 export const PAUSE_ID = 1;
 
@@ -94,25 +95,82 @@ export function validSelector(selector) {
     !/^(?:html|body|head)(?:[.#:]|$)/.test(part)) && /[.#]/.test(selector);
 }
 
-export async function editElement(api, host, selector, remove) {
+// Legacy entries are plain CSS strings. New network entries keep their source
+// beside the selector so Undo, Restore and migration have one source of truth.
+export const selectorOf = entry => typeof entry === 'string' ? entry : entry.selector;
+export const FIRST_PICKER_ID = 10000;
+
+function checkedSource(source) {
+  const { type, url, cacheKey } = source;
+  const parsed = globalThis.__quietBlockSource.parse(type, cacheKey ? url + '?' + cacheKey + '=0' : url);
+  if (!parsed || parsed.url !== url || parsed.cacheKey !== cacheKey) throw Error('Invalid source');
+  return parsed;
+}
+
+function requestCondition(host, source) {
+  const { type, url, cacheKey } = checkedSource(source);
+  // Chromium 145+ can also exclude the site's frames embedded on other sites.
+  const major = Number(globalThis.navigator?.userAgent?.match(/Chrom(?:e|ium)\/(\d+)/)?.[1]);
+  const match = cacheKey
+    ? { regexFilter: '^' + url.replace(/\./g, '\\.') + '\\?' + cacheKey + '=[0-9]{1,16}$' }
+    : { urlFilter: '|' + url + '|' };
+  return {
+    ...match, isUrlFilterCaseSensitive: true, initiatorDomains: [host],
+    ...(major >= 145 ? { topDomains: [host] } : {}),
+    resourceTypes: [type], requestMethods: ['get'],
+  };
+}
+
+export async function syncPickerRules(api) {
+  const dnr = api.declarativeNetRequest;
+  const data = await api.storage.local.get(null);
+  const conditions = new Map();
+  for (const key of Object.keys(data).sort()) {
+    if (!key.startsWith('hide.')) continue;
+    const host = key.slice(5);
+    if (!host || hostname('https://' + host) !== host || !Array.isArray(data[key])) continue;
+    for (const entry of data[key]) {
+      if (!entry.source || !validSelector(entry.selector)) continue;
+      const condition = requestCondition(host, entry.source);
+      conditions.set(JSON.stringify(condition), condition);
+    }
+  }
+  const previous = (await dnr.getDynamicRules()).filter(r => r.id >= FIRST_PICKER_ID);
+  if (!previous.length && !conditions.size) return;
+  // One atomic replace. Preserve the separate, higher-priority pause rule.
+  await dnr.updateDynamicRules({
+    removeRuleIds: previous.map(r => r.id),
+    addRules: [...conditions.values()].map((condition, index) => ({
+      id: FIRST_PICKER_ID + index, priority: 10, action: { type: 'block' }, condition,
+    })),
+  });
+}
+
+export async function editElement(api, host, selector, remove, source) {
   if (!host || hostname('https://' + host) !== host || !validSelector(selector)) throw Error('Invalid rule');
   const pauses = await readPauses(api.declarativeNetRequest);
   if (!remove && pausesFor(host, pauses).length) throw Error('Paused');
   const old = await elementRules(api.storage, host);
-  const rules = remove ? old.filter(s => s !== selector) : [...new Set([...old, selector])];
-  if (rules.length === old.length) return old;
+  const previous = old.find(s => selectorOf(s) === selector);
+  if (remove && !previous) return old;
+  if (!remove && previous) {
+    if (!source && !previous.source) return old;
+    throw Error('Already saved');
+  }
+  const entry = source && !remove ? { selector, source: checkedSource(source) } : selector;
+  const rules = remove ? old.filter(s => selectorOf(s) !== selector) : [...old, entry];
   const key = ruleKey(host);
   const write = list => list.length ? api.storage.local.set({ [key]: list }) : api.storage.local.remove(key);
   await write(rules);
   // Re-register only when a hostname enters or leaves the set.
-  if (!old.length || !rules.length) {
-    try {
-      await applyStyles(api.scripting, pauses, await elementSites(api.storage));
-    } catch (error) {
-      await write(old);
-      await applyStyles(api.scripting, pauses, await elementSites(api.storage));
-      throw error;
-    }
+  const registrationChanged = !old.length || !rules.length;
+  try {
+    if (registrationChanged) await applyStyles(api.scripting, pauses, await elementSites(api.storage));
+    if (previous?.source || entry.source) await syncPickerRules(api);
+  } catch (error) {
+    await write(old);
+    if (registrationChanged) await applyStyles(api.scripting, pauses, await elementSites(api.storage));
+    throw error;
   }
   return rules;
 }

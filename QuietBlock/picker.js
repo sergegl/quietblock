@@ -34,6 +34,9 @@
     strong { font: 670 14px/1.45 system-ui, sans-serif; }
     .detail { margin-top: 2px; color: #bcd8d4; font-size: 12px; overflow: hidden;
       white-space: nowrap; text-overflow: ellipsis; max-width: min(420px, 58vw); }
+    .source { font-size: 12px; margin-top: 10px; color: #bcf5e7; overflow-wrap: anywhere;
+      max-width: min(490px, 82vw); }
+    .source code { display: block; margin-top: 3px; color: #f8fffd; }
     button { font: 600 13px/1.3 system-ui, sans-serif; color: #effbf9; background: #254744;
       border-radius: 9px; border: 0; padding: 9px 12px; white-space: nowrap; cursor: pointer; }
     button.primary { background: #81ebd2; color: #073e35; }
@@ -60,11 +63,13 @@
   copy.setAttribute('aria-live', 'polite');
   const title = make('strong', '', copy);
   const detail = make('div', 'detail', copy);
+  const sourceInfo = make('div', 'source', bar);
+  sourceInfo.setAttribute('aria-live', 'polite');
   const actions = make('div', 'actions', bar);
   const abort = new AbortController();
   const signal = abort.signal;
   let selection = [], index = 0, selector, hover, preview, busy = false, timer, frame, closed = false;
-  let cursor = null;
+  let cursor = null, source = null;
   const originalFocus = document.activeElement;
 
   function message(head, info) {
@@ -92,7 +97,8 @@
   const larger = button(actions, 'Larger', () => select(index + 1));
   const compare = button(actions, 'Show', () => render(!preview));
   button(actions, 'Pick again', reset);
-  const save = button(actions, 'Hide on this site', () => commit(false), true);
+  const save = button(actions, 'Hide only', () => commit(false), true);
+  const block = button(actions, 'Block & Hide', () => commit(false, source), true);
   const undo = button(line, 'Undo', () => commit(true), true);
 
   function close() {
@@ -111,6 +117,8 @@
     engine.preview();
     selection = [];
     selector = hover = cursor = null;
+    source = null;
+    sourceInfo.hidden = true;
     actions.hidden = outline.hidden = undo.hidden = true;
     cancel.hidden = shield.hidden = false;
     shield.style.cursor = 'crosshair';
@@ -147,6 +155,16 @@
     if (next < 0 || next >= selection.length) return;
     index = next;
     selector = selectorFor(selection[index]);
+    source = selector && globalThis.__quietBlockSource?.find(selection[index]);
+    block.hidden = !source;
+    save.classList.toggle('primary', !source);
+    sourceInfo.hidden = !selector;
+    if (source) {
+      sourceInfo.textContent = 'Block future loads on ' + host + ' and its subdomains';
+      make('code', '', sourceInfo).textContent = source.url + (source.cacheKey ? '?' + source.cacheKey + '=[number]' : '');
+    } else {
+      sourceInfo.textContent = 'No single reliable source found. This item may still download.';
+    }
     smaller.disabled = index === 0;
     larger.disabled = index === selection.length - 1;
     compare.disabled = save.disabled = !selector;
@@ -154,11 +172,12 @@
     actions.hidden = false;
     render(true);
   }
-  async function commit(remove) {
+  async function commit(remove, request) {
     if (!selector || busy) return;
     if (!remove) {
       const matches = document.querySelectorAll(selector);
-      if (matches.length !== 1 || matches[0] !== selection[index]) {
+      if (matches.length !== 1 || matches[0] !== selection[index] ||
+          (request && JSON.stringify(globalThis.__quietBlockSource.find(matches[0])) !== JSON.stringify(request))) {
         reset();
         message('The page changed', 'Pick the item again to avoid hiding something else.');
         return;
@@ -168,18 +187,19 @@
     clearTimeout(timer);
     message(remove ? 'Restoring…' : 'Saving…', host);
     try {
-      const reply = await api.runtime.sendMessage({ type: remove ? 'restore' : 'hide', host, selector });
+      const reply = await api.runtime.sendMessage({ type: remove ? 'restore' : 'hide', host, selector, source: request });
       if (!reply?.rules) throw Error();
       engine.setRules(reply.rules);
       if (closed || remove) return close();
       engine.preview();
       selection = [];
-      actions.hidden = outline.hidden = shield.hidden = move.hidden = cancel.hidden = true;
+      actions.hidden = outline.hidden = shield.hidden = move.hidden = cancel.hidden = sourceInfo.hidden = true;
       undo.hidden = false;
-      message('Element hidden', host + '  ·  Saved in this browser');
+      message(request ? 'Element hidden and future requests blocked' : 'Element hidden',
+        request ? request.url : host + '  ·  Saved in this browser');
       timer = setTimeout(close, 6500);
     } catch {
-      message(remove ? 'Could not restore' : 'Could not save', 'Try again or reload the page.');
+      message(remove ? 'Could not restore' : 'Could not save', request ? 'Try Hide only or reload the page.' : 'Try again or reload the page.');
       cancel.hidden = false;
     } finally {
       busy = false;

@@ -8,6 +8,7 @@ import { blocked } from './matcher.mjs';
 import { samples } from '../QuietBlock/samples.js';
 import { changePause, editElement, elementRules, elementSites, hostname, pausesFor, styles, validSelector } from '../QuietBlock/settings.js';
 import { genericExceptions } from '../QuietBlock/rules/exclusions.js';
+import { syncPickerRules, FIRST_PICKER_ID } from '../QuietBlock/settings.js';
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 
 test('the installed rules are reproducible from the bundled sources', () => {
@@ -248,6 +249,94 @@ function fakeApi() {
     },
   };
 }
+
+test('the picker accepts one distinct resource and ignores shared, ambiguous and private sources', () => {
+  const { document } = parseHTML('<html><body><aside><img src="https://cdn.test/offer.jpg?cb=123"></aside>' +
+    '<iframe src="https://cdn.test/frame"></iframe><a href="https://cdn.test/link">Link</a></body></html>');
+  const ctx = { document, URL };
+  runInNewContext(read('QuietBlock/source.js'), ctx);
+  const { find, parse } = ctx.__quietBlockSource;
+  const box = document.querySelector('aside');
+  assert.deepEqual({ ...find(box) }, { type: 'image', url: 'https://cdn.test/offer.jpg', cacheKey: 'cb' });
+  assert.equal(find(document.querySelector('iframe')).type, 'sub_frame');
+  assert.equal(find(document.querySelector('a')), null);
+  assert.equal(find(document.body), null);
+  document.body.append(box.firstElementChild.cloneNode());
+  assert.equal(find(box), null);
+  assert.equal(parse('media', 'https://cdn.test/promo.mp4').type, 'media');
+  for (const raw of ['data:image/svg+xml,abc', 'blob:https://cdn.test/id', 'file:///promo.jpg',
+    'https://user:pw@cdn.test/offer.jpg', 'https://cdn.test/', 'https://cdn.test/offer.jpg?token=secret',
+    'https://cdn.test/offer.jpg?cb=1&private=2', 'https://cdn.test/user/123456789.png',
+    'https://cdn.test/a*b', 'https://cdn.test/img#id']) assert.equal(parse('image', raw), null, raw);
+});
+
+test('manual blocks survive restart, preserve pauses and disappear with the last reference', async () => {
+  const api = fakeApi();
+  const host = 'www.news.test';
+  const source = { type: 'sub_frame', url: 'https://cdn.test/offer', cacheKey: '' };
+  const dynamic = () => api.declarativeNetRequest.getDynamicRules();
+  await editElement(api, host, 'div.legacy', false);
+  await editElement(api, host, 'iframe.slot', false, source);
+  await editElement(api, host, 'section.ad', false, source);
+  const before = await dynamic();
+  assert.equal(before.length, 1);
+  assert.equal(before[0].action.type, 'block');
+  assert.deepEqual(before[0].condition.initiatorDomains, [host]);
+  assert.deepEqual(before[0].condition.resourceTypes, ['sub_frame']);
+  assert.deepEqual(before[0].condition.requestMethods, ['get']);
+  assert.equal(before[0].condition.urlFilter, '|https://cdn.test/offer|');
+  assert.equal(before[0].condition.isUrlFilterCaseSensitive, true);
+  await api.declarativeNetRequest.updateDynamicRules({ removeRuleIds: [FIRST_PICKER_ID], addRules: [] });
+  await syncPickerRules(api);
+  assert.deepEqual(await dynamic(), before);
+  await changePause(api, 'news.test', true);
+  await editElement(api, host, 'iframe.slot', true);
+  const paused = await dynamic();
+  assert.equal(paused.length, 2);
+  assert.ok(paused.find(r => r.id === 1).priority > before[0].priority);
+  await editElement(api, host, 'section.ad', true);
+  assert.deepEqual((await dynamic()).map(r => r.id), [1]);
+  await changePause(api, 'news.test', false);
+  assert.deepEqual(await dynamic(), []);
+  assert.deepEqual(await elementRules(api.storage, host), ['div.legacy']);
+});
+
+test('cache-busting matches stay narrow and never store the numeric value', async () => {
+  const api = fakeApi();
+  const source = globalThis.__quietBlockSource.parse('image', 'https://img.test/a.png?cb=123456789');
+  await editElement(api, 'news.test', 'img.ad', false, source);
+  const [rule] = await api.declarativeNetRequest.getDynamicRules();
+  const pattern = new RegExp(rule.condition.regexFilter);
+  assert.match('https://img.test/a.png?cb=54321', pattern);
+  for (const url of ['https://img.test/a.png?cb=1&token=x', 'https://img.test/aXpng?cb=2',
+    'https://img.test/aa.png?cb=7', 'https://img.test/a.png?user=7', 'https://img.test/a.png?cb=abc']) {
+    assert.doesNotMatch(url, pattern);
+  }
+  assert.doesNotMatch(JSON.stringify(await api.storage.local.get(null)), /123456789/);
+});
+
+test('the worker validates network conditions and rolls back rejected saves and restores', async () => {
+  const api = fakeApi();
+  const host = 'news.test';
+  const source = { type: 'image', url: 'https://img.test/offer.png', cacheKey: '' };
+  for (const bad of [{ type: 'main_frame' }, { type: 'script' }, { url: 'https://*' },
+    { url: source.url + '?tracking=123' }, { cacheKey: '.*' }]) {
+    await assert.rejects(editElement(api, host, 'img.offer', false, { ...source, ...bad }), /Invalid source/);
+  }
+  const dnr = api.declarativeNetRequest;
+  const update = dnr.updateDynamicRules;
+  const fail = async () => { throw Error('Quota'); };
+  dnr.updateDynamicRules = fail;
+  await assert.rejects(editElement(api, host, 'img.offer', false, source), /Quota/);
+  assert.deepEqual(await elementSites(api.storage), []);
+  assert.deepEqual(await api.scripting.getRegisteredContentScripts(), styles([]));
+  dnr.updateDynamicRules = update;
+  const saved = await editElement(api, host, 'img.offer', false, source);
+  dnr.updateDynamicRules = fail;
+  await assert.rejects(editElement(api, host, 'img.offer', true), /Quota/);
+  assert.deepEqual(await elementRules(api.storage, host), saved);
+  assert.equal((await dnr.getDynamicRules()).length, 1);
+});
 
 test('element rules stay on the exact host, survive pausing and unregister after the last removal', async () => {
   const api = fakeApi();

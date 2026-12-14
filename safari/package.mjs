@@ -12,7 +12,7 @@ const get = name => readFileSync(join(from, name), 'utf8');
 const save = (name, data) => writeFileSync(join(out, name), data);
 mkdirSync(out, { recursive: true });
 for (const name of ['icons', 'rules', 'slots.css', 'wccftech.css', 'racefans.css', 'racefans.js',
-    'elements.js', 'selector.js', 'picker.js', 'popup.html', 'ui.css', 'samples.js', 'settings.js']) {
+    'elements.js', 'selector.js', 'source.js', 'picker.js', 'popup.html', 'ui.css', 'samples.js', 'settings.js']) {
   cpSync(join(from, name), join(out, name), { recursive: true });
 }
 const manifest = JSON.parse(get('manifest.json'));
@@ -22,21 +22,22 @@ save('manifest.json', JSON.stringify(manifest, null, 2) + '\n');
 
 // Safari's packager warns about "background.type". A classic worker with no
 // imports avoids this manifest key and still shares code with QuietBlock.
-const classic = ['rules/exclusions.js', 'settings.js', 'worker.js'].map(get).join('\n')
+const classic = ['rules/exclusions.js', 'source.js', 'settings.js', 'worker.js'].map(get).join('\n')
+  .replace(/^import '\.\/source\.js';$/gm, '')
   .replace(/^import .* from ['"].*['"];\s*$/gm, '')
   .replace(/^export /gm, '')
   .replace(/\bchrome\b/g, 'browser');
 if (/^(import|export)\b/m.test(classic)) throw Error('Review new worker dependencies');
 save('worker.js', "'use strict';\n" + classic);
 // Pass one self-contained function to Safari and check the top frame's result.
-const files = "files: ['elements.js', 'selector.js', 'picker.js']";
+const files = "files: ['elements.js', 'selector.js', 'source.js', 'picker.js']";
 const popup = get('popup.js').replaceAll('chrome.', 'browser.')
   .replace('Hide items on this host.', 'Press B here to pick an item.');
 if (!popup.includes(files)) throw Error('Review the Safari picker bundle');
 const picker = get('picker.js').replace('(() => {', 'return (() => {');
 save('picker.js', [
   'export function launchPicker() { try {',
-  get('elements.js'), get('selector.js'), picker,
+  get('elements.js'), get('selector.js'), get('source.js'), picker,
   '} catch (error) { return { failure: error.name, line: error.line || 0 }; } }',
 ].join('\n'));
 save('popup.js', "import { launchPicker } from './picker.js';\n" + popup.replace(files, 'func: launchPicker')

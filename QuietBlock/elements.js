@@ -15,7 +15,7 @@
   }
   function setRules(value) {
     generation++;
-    rules = value || [];
+    rules = (value || []).map(entry => typeof entry === 'string' ? entry : entry.selector);
     draw();
   }
   function refresh() {
