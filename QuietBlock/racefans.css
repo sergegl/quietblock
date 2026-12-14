@@ -1,0 +1,15 @@
+/* Collapse the space reserved around Snack Media slots, including the
+   unlabelled top banner. Other widgets in the sidebar stay visible. */
+#page > div:has(> #snack-top),
+.sidebar-ad:has(> #snack-incontent-1),
+#sidebar-skyscraper:has(> #snack-gutter-right),
+.sticky-ad:has(> #snack-sticky-ad),
+.entry-content .alignright:has(> #article-mpu > [id^="snack-incontent-"]),
+[id^="article-leaderboard-"]:has(> [id^="snack-incontent-"]),
+#article-mpu:has(> [id^="snack-incontent-"]),
+.text-above-ad,
+#snack-top, #snack-gutter-right, #snack-sticky-ad, #snack-sticky-manual,
+[id^="snack-incontent-"], [id^="snack-sidebar-"],
+iframe[title="3rd party ad content" i] {
+  display: none !important;
+}

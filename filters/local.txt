@@ -1,0 +1,3 @@
+! Publisher ad loaders. Keep the shared consent manager available on RaceFans.
+||btloader.com/tag?$script,domain=wccftech.com|racefans.net
+||boot.pbstck.com/v1/adm/$script,domain=racefans.net

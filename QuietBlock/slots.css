@@ -1,0 +1,15 @@
+/* Top-level pages only. Browsers apply these to later insertions automatically. */
+ins.adsbygoogle, .google-auto-placed, .google-ads-container,
+[id^="div-gpt-ad-"], [id^="google_ads_iframe_"], [id^="google_ad_"],
+iframe[name^="google_ads_iframe_"], iframe[title="Advertisement" i],
+[data-ad-client^="ca-pub-"], [data-ad-slot][data-ad-format],
+[data-ad-unit-path], [data-ad-unit-id], [data-google-query-id][data-ad-slot],
+.ad-slot, .ad-slot-wrapper, .ad-unit, .ad-unit-wrapper, .ad-banner,
+.ad-container, .ads-container, .ad-placeholder, .ad-leaderboard,
+.advertisement, .advertisement-container, .advertisement-wrapper,
+.advertising-slot, .dfp-ad, .gpt-ad, .adthrive-ad, .adthrive-ad-cls,
+#top-ad, #bottom-ad, #sidebar-ad, #ad-leaderboard, #ad-banner,
+#taboola-below-article-thumbnails, #taboola-right-rail-thumbnails,
+.outbrain-widget, .OUTBRAIN[data-widget-id], amp-ad, amp-auto-ads {
+  display: none !important;
+}

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>QuietBlock</title>
+  <link rel="stylesheet" href="ui.css">
+  <script type="module" src="popup.js"></script>
+</head>
+<body class="popup">
+  <header><img src="icons/48.png" width="27" height="27" alt="">QuietBlock
+    <span id="state" class="status">Checking</span>
+  </header>
+  <main>
+    <h1 id="host">Current tab</h1>
+    <div class="metric" id="metric" hidden>
+      <strong id="count"></strong><span id="caption">requests blocked in this tab</span>
+    </div>
+    <button type="button" id="pick" hidden>
+      <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V3h4m6 0h4v4M3 13v4h4M9 9l2.6 8 1.7-3.6 3.7-1.8z"/></svg>
+      Block an element
+    </button>
+    <details id="saved" hidden>
+      <summary>Hidden elements <span id="total"></span></summary>
+      <ul id="items"></ul>
+    </details>
+    <button type="button" id="toggle" hidden>Pause on this site</button>
+    <p id="note" role="status">Checking the site settings…</p>
+  </main>
+  <footer><span>Filters run locally</span><button class="link" id="check">Check rules ↗</button></footer>
+</body>
+</html>

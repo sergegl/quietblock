@@ -1,0 +1,8 @@
+EasyList 202612130409 by The EasyList authors (https://easylist.to/).
+Source: https://easylist.to/easylist/easylist.txt
+License: https://easylist.to/pages/licence.html
+These filter data files are adapted under CC BY-SA 3.0 Unported.
+https://creativecommons.org/licenses/by-sa/3.0/
+Changes: selected compatible network filters and cosmetic exceptions,
+grouped hostnames by condition, added site-specific filters, and converted
+to Chromium rules and a CSS exclusion list. No endorsement is implied.

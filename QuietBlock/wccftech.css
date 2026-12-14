@@ -1,0 +1,8 @@
+/* The article wrappers reserve space and paint "Ad" even with hidden children.
+   Match only wrappers with a publisher ad slot, leaving editorial video alone. */
+.wccf_video_tag:has([id^="div-gpt-ad-wccftech"]),
+.content-ad:has([data-pg-ad-spot]),
+.advert, .advert-desktop, .advert-mobile, [data-pg-ad-spot], pgs-ad,
+[id^="div-gpt-ad-wccftech"] {
+  display: none !important;
+}
